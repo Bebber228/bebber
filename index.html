@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#000000">
 <title>Bebber</title>
 <link rel="icon" href="img/icons/booruhub.png">
@@ -53,7 +53,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #page,#start,#apps{touch-action:pan-y}
 
 /* ===== Строка состояния ===== */
-#status{position:fixed;top:0;left:0;right:0;height:28px;background:#000;z-index:130;display:flex;
+#status{position:fixed;top:var(--visual-top,0px);left:0;right:0;height:28px;background:#000;z-index:130;display:flex;
   justify-content:space-between;align-items:center;padding:0 14px;font-size:13px}
 #status .grp{display:flex;gap:9px;align-items:center}
 .sig{display:flex;align-items:flex-end;gap:2px;height:12px}
@@ -137,7 +137,7 @@ html.has-wall .tile.peek .face:not(.pic){background:transparent}
 .search-space{height:0;transition:height var(--search-return) var(--search-close)}
 /* Независимый от #clip/#shell слой: неподвижный при прокрутке, ниже #status (130).
    Вверх уезжает весь непрозрачный блок, а не только поле; обрезки по высоте нет. */
-.search-panel{position:fixed;top:44px;left:0;width:100%;z-index:54;overflow:visible;pointer-events:none}
+.search-panel{position:fixed;top:calc(44px + var(--visual-top,0px));left:0;width:100%;z-index:54;overflow:visible;pointer-events:none}
 .search-slide{box-sizing:border-box;padding:0 calc((100% - var(--w))/2) 14px;background:#000;
   transform:translate3d(0,-110px,0);transition:transform var(--search-return) var(--search-close)}
 html.light .search-slide{background:#fff}
@@ -158,8 +158,8 @@ body.locked #searchPanel{visibility:hidden}
 @media (max-width:640px){
   /* Не sticky: #clip с overflow создаёт контейнер прокрутки, из-за которого sticky
      зависел от браузера. В покое обе кнопки/панель привязаны к viewport. */
-  .search-dock{position:fixed;top:44px;left:calc((100% - var(--w))/2);width:var(--w)}
-  .search-panel{top:28px}
+  .search-dock{position:fixed;top:calc(44px + var(--visual-top,0px));left:calc((100% - var(--w))/2);width:var(--w)}
+  .search-panel{top:calc(28px + var(--visual-top,0px))}
   /* 2 px сверху, 42 px поле, 12 px непрозрачный отступ снизу, на всю ширину. */
   .search-slide{padding-top:2px;padding-bottom:12px}
   /* Во время панорамы fixed-родитель меняет систему координат. Сохраняем ту же
@@ -1091,6 +1091,28 @@ addEventListener('popstate', () => {
   if (cur && cur.kind === 'apps' && location.hash === '#/apps')
     setAppSearch(!!(history.state && history.state.appSearch));
 });
+/* Мобильная клавиатура: некоторые браузеры сдвигают visual viewport относительно
+   layout viewport даже у position:fixed. Компенсируем только эту разницу,
+   а не scrollY, чтобы список свободно прокручивался под системной строкой.
+   resizes-content в meta viewport предотвращает такое смещение в Chromium;
+   VisualViewport служит запасным вариантом (в том числе для WebView/Safari).
+   При pinch-zoom компенсацию не применяем: не мешаем обычному масштабированию. */
+if (window.visualViewport) {
+  const vv = window.visualViewport, root = document.documentElement;
+  let lastTop = null;
+  const syncVisualTop = () => {
+    const top = Math.abs(vv.scale - 1) < .01 ? Math.max(0, vv.offsetTop || 0) : 0;
+    if (top === lastTop) return;
+    lastTop = top;
+    root.style.setProperty('--visual-top', top + 'px');
+  };
+  vv.addEventListener('resize', syncVisualTop, { passive:true });
+  vv.addEventListener('scroll', syncVisualTop, { passive:true });
+  window.addEventListener('resize', syncVisualTop, { passive:true });
+  window.addEventListener('scroll', syncVisualTop, { passive:true });
+  window.addEventListener('pageshow', syncVisualTop);
+  syncVisualTop();
+}
 // На мобильном при закрытии настоящей клавиатуры возвращаем обычный список.
 if (window.visualViewport && matchMedia('(pointer:coarse)').matches) {
   let keyboardBase = 0, keyboardSeen = false;
