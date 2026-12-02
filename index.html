@@ -120,39 +120,51 @@ html.has-wall .tile.peek .face:not(.pic){background:transparent}
 
 /* ===== Список приложений ===== */
 /* Поиск WP 8.1: буквы возвращаются до разгона списка; лупа проявляется после остановки. */
-#apps{position:relative;--search-indent:56px;--search-open:cubic-bezier(.1,.8,.2,1);--search-close:cubic-bezier(.55,0,.98,.85)}
+/* Возврат измерен по кадрам Lumia: 3.48–3.65 с — движение вправо и вверх,
+   3.65–3.80 с — появление лупы. Координаты нормализованы относительно полного пути. */
+#apps{position:relative;--search-indent:56px;--search-open:cubic-bezier(.1,.8,.2,1);--search-close:cubic-bezier(.68,0,.98,.36);--search-return:175ms}
+@supports (animation-timing-function:linear(0,1)){
+  #apps{--search-close:linear(0,.02 12%,.04 29%,.07 46%,.11 56%,.28 74%,.43 83%,.65 92%,1)}
+}
 .search-dock{position:relative;height:0;z-index:5;pointer-events:none}
 .search-toggle{position:absolute;top:3px;left:0;width:46px;height:46px;opacity:1;pointer-events:auto;
-  transition:opacity 170ms ease-out 340ms;outline-offset:3px}
+  transition:opacity 155ms ease-in 175ms;outline-offset:3px}
 .search-toggle span{display:block;width:46px;height:46px;border:3px solid #fff;border-radius:50%;
   background:#000 url("img/appbar/magnify.png") 50% 50%/124% no-repeat}
 .more span{background-color:#000}
 .more:active span,.search-toggle:active span{filter:invert(1)}
-.search-panel{position:relative;z-index:4;height:0;overflow:hidden;visibility:hidden;pointer-events:none;
-  transition:height 210ms cubic-bezier(.45,0,.85,1),visibility 0s linear 210ms}
-.search-slide{padding:0 0 14px;transform:translateY(-100%);transition:transform 210ms cubic-bezier(.45,0,.85,1)}
+.search-space{height:0;transition:height var(--search-return) var(--search-close)}
+.search-panel{position:absolute;top:0;left:0;width:100%;z-index:4;height:56px;overflow:visible;visibility:hidden;pointer-events:none;
+  transition:visibility 0s linear var(--search-return)}
+.search-slide{padding:0 0 14px;transform:translateY(-100px);transition:transform var(--search-return) var(--search-close)}
 .search{display:block;width:100%;height:42px;border:2px solid var(--accent);background:#fff;color:#000;font:inherit;
   font-size:17px;padding:0 10px;outline:none;margin:0;border-radius:0;user-select:text;transition:background-color 120ms,border-color 120ms}
 .search::placeholder{color:#999;opacity:1}
 .search:focus::placeholder{opacity:0}
 .search:focus{background:#fff;border-color:var(--accent)}
-#appList{display:flow-root;margin-left:var(--search-indent);transition:margin-left 230ms var(--search-close) 100ms}
+#appList{display:flow-root;margin-left:var(--search-indent);transition:margin-left var(--search-return) var(--search-close)}
 #appList>.letter:first-child{margin-top:0}
 #apps.search-active .search-toggle{opacity:0;pointer-events:none;transition:opacity 90ms linear 45ms}
-#apps.search-active .search-panel{height:56px;visibility:visible;pointer-events:auto;
-  transition:height 300ms var(--search-open) 55ms,visibility 0s}
+#apps.search-active .search-space{height:56px;transition:height 300ms var(--search-open) 55ms}
+#apps.search-active .search-panel{visibility:visible;pointer-events:auto;transition:visibility 0s}
 #apps.search-active .search-slide{transform:translateY(0);transition:transform 300ms var(--search-open) 55ms}
 #apps.search-active #appList{margin-left:0;transition:margin-left 300ms var(--search-open) 55ms}
 #apps.search-panning:not(.search-active) .search-toggle{opacity:var(--search-pan-opacity,0);transition:none}
-#apps.search-instant .search-toggle,#apps.search-instant .search-panel,#apps.search-instant .search-slide,#apps.search-instant #appList{transition:none!important}
+#apps.search-instant .search-toggle,#apps.search-instant .search-space,#apps.search-instant .search-panel,#apps.search-instant .search-slide,#apps.search-instant #appList{transition:none!important}
 @media (max-width:640px){
-  .search-dock{position:sticky;top:32px}
-  .search-panel{position:sticky;top:28px}
-  #apps.search-panning .search-dock{position:relative;transform:translateY(var(--search-pan-offset,0px))}
-  #apps.search-active.search-scrolled .search{background:#ccc;border-color:#aaa}
+  /* Не sticky: #clip с overflow создаёт контейнер прокрутки, из-за которого sticky
+     зависел от браузера. В покое обе кнопки/панель привязаны к viewport. */
+  .search-dock{position:fixed;top:44px;left:calc((100% - var(--w))/2);width:var(--w)}
+  .search-panel{position:fixed;top:28px;left:calc((100% - var(--w))/2);width:var(--w)}
+  .search-slide{padding:2px 0 12px;background:#000;transform:translateY(-86px)}
+  html.light .search-slide{background:#fff}
+  /* Во время панорамы fixed-родитель меняет систему координат. Сохраняем ту же
+     высоту относительно окна, прибавляя ровно сохранённую прокрутку. */
+  #apps.search-panning .search-dock{position:absolute;top:var(--search-pan-offset,0px);left:0;width:100%}
+  #apps.search-active.search-scrolled .search{background:#ccc;border-color:#aaa;caret-color:transparent}
   #apps.search-active.search-scrolled .search::placeholder{opacity:1}
 }
-@media (prefers-reduced-motion:reduce){.search-toggle,.search-panel,.search-slide,.search,#appList{transition:none!important}}
+@media (prefers-reduced-motion:reduce){.search-toggle,.search-space,.search-panel,.search-slide,.search,#appList{transition:none!important}}
 .letter{width:52px;height:52px;border:2px solid var(--accent);color:var(--accent);font-size:30px;font-weight:300;
   display:flex;align-items:flex-end;padding:0 0 3px 7px;margin:18px 0 8px;line-height:1}
 .app-row{display:flex;align-items:center;gap:14px;padding:5px 0;font-size:22px;width:100%}
@@ -363,6 +375,7 @@ html.light .ab-more i{background:#000}
     <div class="search-panel" id="searchPanel" aria-hidden="true"><div class="search-slide">
       <input class="search ts" id="search" type="search" autocomplete="off" tabindex="-1">
     </div></div>
+    <div class="search-space" aria-hidden="true"></div>
     <div id="appList"></div>
   </section>
 
@@ -1093,13 +1106,28 @@ function renderAppList() {
 }
 searchInput.addEventListener('input', filterApps);
 function searchUndim() { searchView.classList.remove('search-scrolled'); }
+function searchDim() {
+  if (appSearch && cur && cur.kind === 'apps' && matchMedia('(max-width:640px)').matches)
+    searchView.classList.add('search-scrolled');
+}
 searchInput.addEventListener('focus', searchUndim);
 searchInput.addEventListener('pointerdown', searchUndim);
 searchInput.addEventListener('input', searchUndim);
-addEventListener('scroll', () => {
-  if (appSearch && cur && cur.kind === 'apps' && matchMedia('(max-width:640px)').matches)
-    searchView.classList.toggle('search-scrolled', scrollY > 2);
-}, { passive: true });
+// Реагируем на жест, даже если список короткий или достиг края прокрутки.
+// Не blur: он закроет клавиатуру и преждевременно завершит поиск.
+const searchList = $('#appList');
+let searchGesture = null;
+searchList.addEventListener('touchstart', e => {
+  const t = e.touches[0]; searchGesture = t ? { x:t.clientX, y:t.clientY } : null;
+}, { passive:true });
+searchList.addEventListener('touchmove', e => {
+  const t = e.touches[0]; if (!t || !searchGesture) return;
+  const dx = Math.abs(t.clientX - searchGesture.x), dy = Math.abs(t.clientY - searchGesture.y);
+  if (dy > 5 && dy > dx) searchDim();
+}, { passive:true });
+['touchend','touchcancel'].forEach(ev => searchList.addEventListener(ev, () => { searchGesture = null; }, { passive:true }));
+searchList.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > 0) searchDim(); }, { passive:true });
+addEventListener('scroll', () => { if (scrollY > 2) searchDim(); }, { passive:true });
 $('#appList').addEventListener('click', e => {
   if (!e.target.closest('.letter')) return;
   const has = new Set(APP_LIST.map(a => letterOf(a.name)));
@@ -1596,7 +1624,7 @@ function panBegin(from) {
   PAN.on = true;
   scrolls[from] = scrollY;
   views.apps.classList.add('search-panning');
-  views.apps.style.setProperty('--search-pan-offset', Math.max(0, scrolls.apps - 12) + 'px');
+  views.apps.style.setProperty('--search-pan-offset', Math.max(0, scrolls.apps) + 'px');
   const left = $('#shell').getBoundingClientRect().left;
   const top0 = parseFloat(getComputedStyle(document.body).paddingTop) || 0;
   ['start', 'apps'].forEach(k => {
