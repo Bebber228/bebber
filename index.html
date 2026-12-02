@@ -229,7 +229,26 @@ html.light .lpk{border-color:#000}
 .wall-prev{width:140px;height:140px;flex:none;background:#1f1f1f center/cover no-repeat}
 .wall-row .btn{margin-top:4px;font-weight:600;font-size:18px;padding:6px 14px}
 .ulink{display:block;margin-top:26px;font-size:18px;text-decoration:underline}
-.spider{width:min(190px,48%);display:block;margin:0 0 14px}
+.about-banner{position:relative;display:flex;align-items:center;width:100%;aspect-ratio:1610/347;
+  margin:0 0 14px;background:#30251e;color:#fff;overflow:hidden}
+.about-banner picture,.about-banner picture img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.about-banner picture img{object-fit:cover}
+.about-banner-copy{position:relative;z-index:1;margin-left:4.8%;width:61%;font-weight:300;line-height:1.16;
+  color:#fff;text-shadow:0 1px 5px #0008;opacity:0}
+.about-banner-copy.revealed{opacity:1}
+.about-banner-hi{font-size:clamp(13px,1.65vw,19px);margin-bottom:3px}
+.about-banner-name{font-size:clamp(35px,5.2vw,62px);line-height:1.04;letter-spacing:-.7px}
+.about-banner-age{font-size:clamp(17px,2.1vw,25px);margin-top:3px}
+.about-banner-role{font-size:clamp(12px,1.3vw,16px);font-weight:600;margin-top:3px}
+@media (max-width:640px){
+  .about-banner{aspect-ratio:1610/742}
+  .about-banner-copy{width:63%;margin-left:4.8%}
+  .about-banner-hi{font-size:clamp(11px,3.6vw,19px)}
+  .about-banner-name{font-size:clamp(27px,8.4vw,48px)}
+  .about-banner-age{font-size:clamp(12px,4vw,22px)}
+  .about-banner-role{font-size:clamp(10px,3vw,16px)}
+}
+@media (prefers-reduced-motion:reduce){.about-banner-copy{opacity:1}}
 .credits{margin-top:44px;max-width:560px}
 .cr-in{opacity:.42}
 .wp-logo{width:min(280px,80%);display:block;margin:0 0 14px}
@@ -494,6 +513,7 @@ const STR = {
     allApps: 'все приложения', writeMe: 'напишите мне', tagline: 'разработчик приложений для Windows Phone',
     langAuto: 'как в системе', system: 'сейчас', langHint: 'язык интерфейса сайта', mail: 'почта',
     hi: () => 'Привет друг! Это я – Беббер!',
+    bannerHi: 'Привет, друг! Это я', bannerAge: '22-летний энтузиаст', bannerRole: 'Дизайнер / Программист',
     aboutText: 'Я смешной фурри паук, который увлекается тематикой старого интернета и техникой того времени. Занимаюсь разработкой дизайна, разрабатываю в основном простые дизайны для продуктов, баннеров, вывесок, постов, пабликов/сообществ. Большой поклонник устройств Lumia и операционных систем Windows Phone. Разработал пару приложений для устройств на базе WP8.1. В основном это Revive мёртвых приложений, которые перестали работать ещё в далёком 2014 году. Все мои проекты вы можете рассмотреть на данном сайте.',
     aboutSite: 'Этот сайт вдохновлён стилистикой устройств Windows Phone 8.1 и почти идеально повторяет каждое движение. Я буду очень рад если вы потыкайте всё тут.',
     version: 'Версия:', whatsNew: 'нововведения', description: 'описание', store: 'live store', download: 'скачать', github: 'github', more: 'ещё',
@@ -521,6 +541,7 @@ const STR = {
     allApps: 'all apps', writeMe: 'get in touch', tagline: 'Windows Phone app developer',
     langAuto: 'system default', system: 'now', langHint: 'site interface language', mail: 'email',
     hi: () => "Hi friend! It's me – Bebber!",
+    bannerHi: "Hi friend! It's me", bannerAge: '22-year-old enthusiast', bannerRole: 'Designer / Programmer',
     aboutText: "I'm a funny furry spider into old-internet culture and the tech of that era. I do design work — mostly simple designs for products, banners, signs, posts and online communities. I'm a big fan of Lumia devices and Windows Phone. I've made a couple of apps for WP8.1 devices, mostly revivals of dead apps that stopped working back in 2014. You can find all my projects on this site.",
     aboutSite: "This site is inspired by the look of Windows Phone 8.1 devices and recreates almost every motion. I'll be really happy if you poke around everything here.",
     version: 'Version:', whatsNew: "what's new", description: 'description', store: 'live store', download: 'download', github: 'github', more: 'more',
@@ -646,10 +667,21 @@ const si = (tt, sub, href) => link(href, `<span class="li-t">${tt}</span>${sub ?
 const shotSrc = (id, k) => `img/screens/${id}/${pad(k + 1)}.jpg`;
 
 /* ================= Приложения ================= */
+function aboutBanner() {
+  return `<div class="about-banner ts">
+    <picture><source media="(max-width: 640px)" srcset="img/abouttop_mobile.jpg">
+      <img src="img/abouttop_pc.jpg" alt="" draggable="false" decoding="async"></picture>
+    <div class="about-banner-copy">
+      <div class="about-banner-hi">${t('bannerHi')}</div>
+      <div class="about-banner-name">${CONFIG.name}</div>
+      <div class="about-banner-age">${t('bannerAge')}</div>
+      <div class="about-banner-role">${t('bannerRole')}</div>
+    </div>
+  </div>`;
+}
 const APPS = {
   about: { title: () => t('about'), img: CONFIG.avatar, pivots: [
-    { h: () => t('about'), render: () => p(STR[L()].hi(CONFIG.name), 'lead') +
-      `<img class="spider ts" src="img/spider.png" alt="" draggable="false">` + p(t('aboutText')) + p(t('aboutSite')) },
+    { h: () => t('about'), render: () => aboutBanner() + p(t('aboutText')) + p(t('aboutSite')) },
     { h: () => t('devices'), render: () => li('Lumia 830', t('dev1')) + li('Windows Phone 8.1', t('dev2')) }
   ]},
   projects: { title: () => t('projects'), icon: 'code', pivots: [
@@ -1314,6 +1346,20 @@ viewer.addEventListener('click', e => {           // левая треть — �
 })();
 
 /* ================= Страница с pivot ================= */
+// Текст баннера появляется только после общего перехода и паузы в одну секунду.
+// Не добавляем .ts тексту: он не должен участвовать в первом турникете.
+function revealAboutBanner() {
+  const page = $('#page');
+  const copy = $('.pivot-body > .about-banner .about-banner-copy', page);
+  if (!copy || copy.dataset.scheduled || page.hidden || !cur || cur.id !== 'about' || page._i !== 0) return;
+  copy.dataset.scheduled = '1';
+  const show = () => {
+    if (!copy.isConnected || page.hidden || !cur || cur.id !== 'about' || page._i !== 0) return;
+    copy.classList.add('revealed');
+    if (!REDUCED) turnstile([copy], 'in-fwd').then(anims => anims.forEach(a => a.cancel()));
+  };
+  if (REDUCED) show(); else setTimeout(show, 1000);
+}
 function buildPage(id, i = 0) {
   const app = APPS[id], page = $('#page');
   page.innerHTML = `<div class="app-title ts">${(app.head ? app.head() : app.title()).toUpperCase()}</div><div class="pivot-heads ts"></div><div class="pivot-body"></div>`;
@@ -1354,9 +1400,12 @@ function showPivot(i, dir, o = {}) {
       { duration: dur(200), easing: 'cubic-bezier(.3,0,.7,1)', fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
   }
   const from = dir * Math.min(W * .8, 620);
-  $$(':scope > :not(.pv-ghost)', body).forEach(el => el.animate(
+  const incoming = $$(':scope > :not(.pv-ghost)', body).map(el => el.animate(
     [{ transform: `translateX(${from}px)`, opacity: 0 }, { opacity: 1, offset: .3 }, { transform: 'none', opacity: 1 }],
     { duration: dur(520), delay: dur(200), easing: 'cubic-bezier(.1,.9,.2,1)', fill: 'backwards' }));
+  const banner = $('.about-banner', body);
+  if (banner && !banner.closest('.pv-ghost'))
+    Promise.all(incoming.map(a => a.finished)).then(() => { if (banner.isConnected) revealAboutBanner(); }, () => {});
 }
 $('#page').addEventListener('click', e => {
   const h = e.target.closest('.ph'); if (!h) return;
@@ -1591,6 +1640,7 @@ async function go(v) {
   if (v.kind === 'app') abSet(APPS[v.id]);
   const ins = await turnstile(items(v), v.kind === 'start' ? 'tiles' : fwd ? 'in-fwd' : 'in-back');
   ins.forEach(a => a.cancel());
+  if (v.kind === 'app' && v.id === 'about') revealAboutBanner();
   flushMsg();
   lastTap = null;
 }
@@ -1772,14 +1822,14 @@ function applyLang() {
   $('.l-hint').textContent = t('lockHint');
   renderTiles();
   renderAppList();
-  if (cur && cur.kind === 'app') { buildPage(cur.id, $('#page')._i); abSet(APPS[cur.id]); }
+  if (cur && cur.kind === 'app') { buildPage(cur.id, $('#page')._i); abSet(APPS[cur.id]); if (cur.id === 'about') revealAboutBanner(); }
 }
 function setLang(k) { langPref = k; store.set('lang', k); applyLang(); }
 
 /* ================= Экран блокировки ================= */
 const lock = $('#lock');
 lock.style.backgroundImage = `url('img/lock/${WALLPAPERS[Math.random() * WALLPAPERS.length | 0]}')`;
-function intro() { turnstile(items(cur), cur.kind === 'start' ? 'tiles' : 'in-fwd').then(a => { a.forEach(x => x.cancel()); booted = true; flushMsg(); }); }
+function intro() { turnstile(items(cur), cur.kind === 'start' ? 'tiles' : 'in-fwd').then(a => { a.forEach(x => x.cancel()); if (cur && cur.id === 'about') revealAboutBanner(); booted = true; flushMsg(); }); }
 /* Экран блокировки как в WP 8.1 (замерено покадрово по замедленной съёмке):
    • нажатие — экран чуть подпрыгивает (~4,4 % высоты), падает и ещё раз отскакивает (~1,9 %);
    • тянем вверх — экран идёт за пальцем; отпустили — летит вверх по инерции и замедляется;
