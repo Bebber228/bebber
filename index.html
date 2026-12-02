@@ -119,9 +119,31 @@ html.has-wall .tile.peek .face:not(.pic){background:transparent}
   background:url("img/arrow_right.png") 50% 50%/124% no-repeat}
 
 /* ===== Список приложений ===== */
-.search{width:100%;height:42px;border:2px solid transparent;background:#ffffffcc;color:#000;font:inherit;
-  font-size:17px;padding:0 10px;outline:none;margin:4px 0 6px;border-radius:0;user-select:text}
+/* Поиск WP 8.1: сначала убираются буквы, затем въезжает поле и список сдвигается влево.
+   При возврате — буквы сразу на месте, поле и список ускоряются до резкой остановки. */
+#apps{position:relative;--search-indent:56px;--search-open:cubic-bezier(.1,.8,.2,1);--search-close:cubic-bezier(.58,0,.98,.85)}
+.search-toggle{position:absolute;top:3px;left:0;z-index:2;width:46px;height:46px;opacity:1;
+  transition:opacity 85ms linear 195ms;outline-offset:3px}
+.search-toggle span{display:block;width:46px;height:46px;border:3px solid currentColor;border-radius:50%;
+  background:url("img/appbar/magnify.png") 50% 50%/124% no-repeat}
+.search-toggle:active span{background-color:#fff;filter:invert(0)}
+.search-toggle:active span::after{content:"";display:block;width:100%;height:100%;
+  background:url("img/appbar/magnify.png") 50% 50%/140% no-repeat;filter:invert(1)}
+.search-panel{height:0;overflow:hidden;visibility:hidden;
+  transition:height 290ms var(--search-close),visibility 0s linear 290ms}
+.search-slide{padding:0 0 14px;transform:translateY(-46px);transition:transform 270ms var(--search-close)}
+.search{display:block;width:100%;height:42px;border:2px solid var(--accent);background:#fff;color:#000;font:inherit;
+  font-size:17px;padding:0 10px;outline:none;margin:0;border-radius:0;user-select:text}
 .search:focus{background:#fff;border-color:var(--accent)}
+#appList{display:flow-root;margin-left:var(--search-indent);transition:margin-left 290ms var(--search-close)}
+#appList>.letter:first-child{margin-top:0}
+#apps.search-active .search-toggle{opacity:0;pointer-events:none;transition:opacity 90ms linear 45ms}
+#apps.search-active .search-panel{height:56px;visibility:visible;
+  transition:height 300ms var(--search-open) 55ms,visibility 0s}
+#apps.search-active .search-slide{transform:translateY(0);transition:transform 300ms var(--search-open) 55ms}
+#apps.search-active #appList{margin-left:0;transition:margin-left 300ms var(--search-open) 55ms}
+#apps.search-instant .search-toggle,#apps.search-instant .search-panel,#apps.search-instant .search-slide,#apps.search-instant #appList{transition:none!important}
+@media (prefers-reduced-motion:reduce){.search-toggle,.search-panel,.search-slide,#appList{transition:none!important}}
 .letter{width:52px;height:52px;border:2px solid var(--accent);color:var(--accent);font-size:30px;font-weight:300;
   display:flex;align-items:flex-end;padding:0 0 3px 7px;margin:18px 0 8px;line-height:1}
 .app-row{display:flex;align-items:center;gap:14px;padding:5px 0;font-size:22px;width:100%}
@@ -215,7 +237,8 @@ html.light .btn,html.light .lp{border-color:#000}
 html.light .btn:active{background:#000;color:#fff}
 html.light .sw{border-color:#000}
 html.light .sw i{background:#000}
-html.light .search{background:#e6e6e6}
+html.light .search{background:#fff}
+html.light .search-toggle span{filter:invert(1);border-color:#fff}
 html.light .more span{filter:invert(1)}
 html.light #jump{background:#ffffffe6}
 html.light #jump button{background:#dcdcdc;color:#000}
@@ -327,7 +350,10 @@ html.light .ab-more i{background:#000}
   </section>
 
   <section id="apps" hidden>
-    <input class="search ts" id="search" type="search" autocomplete="off">
+    <button class="search-toggle ts" id="searchToggle" type="button" aria-expanded="false" aria-controls="searchPanel"><span class="tilt"></span></button>
+    <div class="search-panel" id="searchPanel" aria-hidden="true"><div class="search-slide">
+      <input class="search ts" id="search" type="search" autocomplete="off" tabindex="-1">
+    </div></div>
     <div id="appList"></div>
   </section>
 
@@ -984,7 +1010,63 @@ else {
 }
 
 /* ================= Список приложений ================= */
-let APP_LIST = [];
+let APP_LIST = [], appSearch = false, searchY = 0, searchBackPending = false;
+const searchInput = $('#search'), searchToggle = $('#searchToggle'), searchView = $('#apps');
+function filterApps() {
+  const q = searchInput.value.trim().toLowerCase();
+  $('#appList .app-row').forEach(r => r.hidden = !!q && !r.dataset.n.includes(q));
+  $('#appList .letter').forEach(l => l.hidden = appSearch);
+}
+function setAppSearch(open, { focus = false, instant = false, restoreScroll = true } = {}) {
+  if (appSearch === open) return;
+  if (open) searchY = scrollY;
+  if (instant) searchView.classList.add('search-instant');
+  appSearch = open;
+  searchView.classList.toggle('search-active', open);
+  searchToggle.setAttribute('aria-expanded', String(open));
+  searchToggle.tabIndex = open ? -1 : 0;
+  $('#searchPanel').setAttribute('aria-hidden', String(!open));
+  searchInput.tabIndex = open ? 0 : -1;
+  if (!open) { searchInput.blur(); searchInput.value = ''; }
+  filterApps();
+  if (open && focus) {
+    scrollTo(0, 0);
+    // Вызов focus непосредственно из click нужен для штатной мобильной клавиатуры.
+    searchInput.focus({ preventScroll: true });
+  } else if (!open && restoreScroll && !searchView.hidden) {
+    scrollTo(0, searchY);
+    searchToggle.focus({ preventScroll: true });
+  }
+  if (instant) { searchView.offsetWidth; searchView.classList.remove('search-instant'); }
+}
+function closeAppSearch() {
+  if (!appSearch || searchBackPending) return;
+  if (history.state && history.state.appSearch) {
+    searchBackPending = true; history.back();
+  } else setAppSearch(false);
+}
+searchToggle.addEventListener('click', () => {
+  if (appSearch) return;
+  try { history.pushState({ appSearch: true }, '', location.href); } catch (e) {}
+  setAppSearch(true, { focus: true });
+});
+addEventListener('popstate', () => {
+  searchBackPending = false;
+  if (cur && cur.kind === 'apps' && location.hash === '#/apps')
+    setAppSearch(!!(history.state && history.state.appSearch));
+});
+// На мобильном при закрытии настоящей клавиатуры возвращаем обычный список.
+if (window.visualViewport && matchMedia('(pointer:coarse)').matches) {
+  let keyboardBase = 0, keyboardSeen = false;
+  searchInput.addEventListener('focus', () => { keyboardBase = visualViewport.height; keyboardSeen = false; });
+  visualViewport.addEventListener('resize', () => {
+    if (!appSearch || searchView.hidden || !cur || cur.kind !== 'apps' || !keyboardBase) return;
+    if (keyboardBase - visualViewport.height > 120) keyboardSeen = true;
+    else if (keyboardSeen && keyboardBase - visualViewport.height < 50) {
+      keyboardSeen = false; closeAppSearch();
+    }
+  });
+}
 const letterOf = n => n[0].toLowerCase();
 const LAT = [...'abcdefghijklmnopqrstuvwxyz'], CYR = [...'абвгдеёжзийклмнопрстуфхцчшщэюя'];
 function renderAppList() {
@@ -997,13 +1079,9 @@ function renderAppList() {
     html += `<a class="app-row ts tilt" data-n="${a.name.toLowerCase()}" draggable="false" href="${a.to}"><span class="app-ico">${ico(a)}</span><span>${a.name}</span></a>`;
   });
   $('#appList').innerHTML = html;
-  $('#search').value = '';
+  filterApps();
 }
-$('#search').addEventListener('input', e => {
-  const q = e.target.value.trim().toLowerCase();
-  $$('#appList .app-row').forEach(r => r.hidden = q && !r.dataset.n.includes(q));
-  $$('#appList .letter').forEach(l => l.hidden = !!q);
-});
+searchInput.addEventListener('input', filterApps);
 $('#appList').addEventListener('click', e => {
   if (!e.target.closest('.letter')) return;
   const has = new Set(APP_LIST.map(a => letterOf(a.name)));
@@ -1384,7 +1462,7 @@ const pause = ms => new Promise(r => setTimeout(r, dur(ms)));
 /* ================= Навигация ================= */
 const views = { start: $('#start'), apps: $('#apps'), app: $('#page') };
 const items = v => v.kind === 'start' ? $$('#start .tile, #start .more')
-  : v.kind === 'apps' ? $$('#apps .ts') : $$('#page .ts');
+  : v.kind === 'apps' ? $('#apps .ts').filter(el => appSearch ? el !== searchToggle : el !== searchInput) : $('#page .ts');
 function parse() {
   const h = location.hash;
   if (h === '#/apps') return { kind: 'apps' };
@@ -1404,6 +1482,8 @@ async function go(v) {
   const isBack = hist.length > 1 && hist[hist.length - 2] === key;
   if (hist.length > 1 && hist[hist.length - 2] === key) hist.pop(); else hist.push(key);
   cur = v;
+  if (old && old.kind === 'apps' && v.kind !== 'apps') searchInput.blur();
+  if (v.kind === 'apps') setAppSearch(!!(history.state && history.state.appSearch), { instant: true, restoreScroll: false });
   closeViewer();
   $('#picker').hidden = true; $('#jump').hidden = true;
   if (!old) { hideAll(); if (v.kind === 'app') buildPage(v.id); views[v.kind].hidden = false; abSet(v.kind === 'app' ? APPS[v.id] : null); return; }
@@ -1477,6 +1557,7 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
 function back() {
   if (!cur || cur.kind === 'start') return;
+  if (cur.kind === 'apps' && appSearch) { closeAppSearch(); return; }
   if (hist.length > 1) history.back(); else location.replace('#/');
 }
 
@@ -1540,6 +1621,7 @@ async function panAnimate(from, to) {
 }
 hDrag(
   () => cur && (cur.kind === 'start' || cur.kind === 'apps') && !PAN.on && lock.hidden && $('#jump').hidden
+    && !(cur.kind === 'apps' && appSearch)
     && (cur.kind === 'start' ? dx => dx < 0 : dx => dx > 0),
   (d, x, first) => {
     if (first) { d.kind = cur.kind; panBegin(cur.kind); d.base = PAN.p; return; }
@@ -1590,7 +1672,8 @@ document.addEventListener('keydown', e => {
 /* ================= Язык ================= */
 function applyLang() {
   document.documentElement.lang = L();
-  $('#search').placeholder = t('search');
+  searchInput.setAttribute('aria-label', t('search'));
+  searchToggle.setAttribute('aria-label', t('search'));
   $('.more').setAttribute('aria-label', t('allApps'));
   $('.l-hint').textContent = t('lockHint');
   renderTiles();
