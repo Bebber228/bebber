@@ -361,9 +361,11 @@ const SOCIAL = [
   { id: 'x',        name: 'X',        url: 'https://x.com/bebber228' },
   { id: 'telegram', name: 'Telegram', url: 'https://t.me/bebber007' },
   { id: 'tumblr',   name: 'Tumblr',   url: 'https://bebber228.tumblr.com/' },
-  { id: 'openvk',   name: 'OpenVK',   url: 'https://openvk.org/bebber' }
+  { id: 'openvk',   name: 'OpenVK',   url: 'https://openvk.org/bebber' },
+  { id: 'onelive',  name: 'One Live Network', url: 'https://profile.live.net.co/bebber', accent: true }
 ];
 const socIcon = id => `img/social/${id}.png`;
+const socAccent = id => SOCIAL.some(x => x.id === id && x.accent) ? 'background-color:var(--accent);' : '';
 /* обои экрана блокировки (img/lock) — при каждом открытии сайта выбираются случайно */
 const WALLPAPERS = [
   'BabcockSP.jpg', 'ChattoogaRiver.jpg', 'DiwaliLamps.jpg', 'DolbadarnWales.jpg',
@@ -791,7 +793,7 @@ const SHADES = [0, 15, 30, 45];
 const isBlank = c => /^b\d+$/.test(c);
 const randBlank = () => 'b' + SHADES[Math.random() * SHADES.length | 0];
 const socHTML = c => isBlank(c) ? `<div class="sc-in" style="background:rgba(0,0,0,${c.slice(1) / 100})"></div>`
-  : `<div class="sc-in" style="background-image:url('${socIcon(c)}')"></div>`;
+  : `<div class="sc-in" style="${socAccent(c)}background-image:url('${socIcon(c)}')"></div>`;
 function socRoll(el, c) {                          // переворот вокруг горизонтальной оси
   const old = el.firstElementChild;
   const out = old ? old.animate([{ transform: 'perspective(500px) rotateX(0)' }, { transform: 'perspective(500px) rotateX(90deg)' }],
@@ -854,7 +856,7 @@ function socialStep() {
         const out = c ? c.animate([{ transform: 'perspective(500px) rotateX(0)' }, { transform: 'perspective(500px) rotateX(90deg)' }],
           { duration: dur(230), easing: 'cubic-bezier(.6,0,1,1)' }).finished : Promise.resolve();
         out.then(() => {
-          q.innerHTML = `<div class="sc-in" style="background-image:url('${socIcon(id)}');background-position:${pos[k]}"></div>`;
+          q.innerHTML = `<div class="sc-in" style="${socAccent(id)}background-image:url('${socIcon(id)}');background-position:${pos[k]}"></div>`;
           q.style.visibility = '';
           q.firstElementChild.animate([{ transform: 'perspective(500px) rotateX(-90deg)' }, { transform: 'none' }],
             { duration: dur(420), easing: 'cubic-bezier(0,0,.2,1)' });
