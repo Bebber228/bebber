@@ -192,12 +192,18 @@ body.locked #searchPanel{visibility:hidden}
   background:#000;padding-top:var(--app-head-pad);overflow-x:clip}
 .app-header-inner{width:var(--w);margin:0 auto}
 .app-title{font-size:15px;font-weight:600;letter-spacing:.6px;line-height:var(--app-title-height);margin:0;white-space:nowrap}
-.pivot-heads{display:flex;align-items:flex-start;white-space:nowrap;overflow:hidden;margin:0 0 0 -10px;padding:0 0 var(--pivot-pad) 8px}
-.ph{flex:none;font-size:var(--pivot-size);font-weight:300;margin-right:26px;color:#ffffff59;line-height:1.25;letter-spacing:-1px}
-.ph.on{color:#fff}
+.pivot-heads{white-space:nowrap;overflow:hidden;margin:0 0 0 -10px;padding:0 0 var(--pivot-pad) 8px}
+.pivot-heads.pv-loop{width:max-content;max-width:calc(100% + 10px)}
+.pv-track{position:relative;display:flex;align-items:flex-start;width:max-content}
+.ph,.pv-repeat{flex:none;font-size:var(--pivot-size);font-weight:300;margin-right:26px;color:#ffffff59;line-height:1.25;letter-spacing:-1px}
+.ph.on,.pv-repeat.on{color:#fff}
+.pv-repeat{pointer-events:none}
+.pv-before{position:absolute;right:100%;top:0}
+.pv-tail{position:absolute;left:100%;top:0;display:flex;pointer-events:none}
+.pv-stage.pv-motion{overflow-x:clip;overflow-y:visible;overflow-anchor:none}
 .pivot-body{min-height:60vh;position:relative}
 .pivot-body :is(a,button,input){scroll-margin-top:calc(var(--app-head-top) + var(--app-head-height))}
-.pv-ghost{position:absolute;left:0;top:0;right:0;pointer-events:none}
+.pv-ghost{position:absolute;left:0;top:0;right:0;pointer-events:none;display:flow-root}
 /* все вкладки начинаются на одной высоте (отступ первого элемента не «проваливается» наружу) */
 .pivot-body>:first-child,.pv-ghost>:first-child{margin-top:0}
 .li{display:block;padding:8px 0 10px;width:100%}
@@ -303,8 +309,8 @@ html.light .sig i{background:#000}
 html.light .bat{filter:invert(1)}
 html.light #sbar{background:#000}
 html.light .app-header{background:#fff}
-html.light .ph{color:#00000059}
-html.light .ph.on{color:#000}
+html.light :is(.ph,.pv-repeat){color:#00000059}
+html.light :is(.ph,.pv-repeat).on{color:#000}
 html.light .txt{color:#333}
 html.light .txt.lead{color:#000}
 html.light .sub-h,html.light .t-l,html.light .li-s.gray{color:#6b6b6b}
@@ -1417,53 +1423,129 @@ function revealAboutBanner(animate = true) {
 }
 function buildPage(id, i = 0) {
   const app = APPS[id], page = $('#page');
-  page.innerHTML = `<header class="app-header"><div class="app-header-inner"><div class="app-title ts">${(app.head ? app.head() : app.title()).toUpperCase()}</div><div class="pivot-heads ts"></div></div></header><div class="pivot-body"></div>`;
+  finishPivotMotion(page);
+  page.innerHTML = `<header class="app-header"><div class="app-header-inner"><div class="app-title ts">${(app.head ? app.head() : app.title()).toUpperCase()}</div><div class="pivot-heads ts"></div></div></header><div class="pv-stage"><div class="pivot-body"></div></div>`;
   page._app = app;
   showPivot(Math.min(i, app.pivots.length - 1), 0);
 }
-/* Смена вкладки pivot (по замедленной съёмке «Настроек» WP 8.1):
-   • старое содержимое сразу быстро уезжает в сторону свайпа и гаснет;
-   • полоса заголовков одновременно плавно сдвигается на ширину старого заголовка и долго тормозит;
-   • новое содержимое чуть позже прилетает издалека (~80 % ширины) с другой стороны — всё разом,
-     без задержки между строками, проявляется и долго тормозит.
-   o.headX / o.bodyX — где были заголовки и содержимое в момент отпускания пальца. */
-function showPivot(i, dir, o = {}) {
-  const page = $('#page'), app = page._app, n = app.pivots.length;
-  page._i = i;
-  const heads = $('.pivot-heads', page), body = $('.pivot-body', page);
-  const oldHead = $('.ph', heads), oldW = oldHead ? oldHead.getBoundingClientRect().width + 26 : 0;
-  let ghost = null;
-  if (dir && body.firstElementChild) {                // копия старого содержимого — чтобы оно уехало, пока приходит новое
-    ghost = document.createElement('div'); ghost.className = 'pv-ghost';
-    ghost.innerHTML = body.innerHTML;
+/* Pivot, по кадрам записи Lumia 830 (60 к/с): непрерывная лента заголовков,
+   выезд старой страницы за край, появление новой с ~80 % ширины через 67 мс.
+   Верхние строки идут вместе; мелкие подписи едут отдельной, более длинной дугой.
+   В таблицах — миллисекунды, остаток пути/доля ширины, прозрачность (если нужна). */
+const PV_HEAD = [[0,1],[17,1],[33,.79],[50,.56],[67,.47],[100,.36],[133,.24],[167,.17],[200,.12],[267,.05],[350,.015],[440,0]];
+const PV_OUT = [[0,0],[17,0],[33,.24],[50,.55],[67,.68],[100,.76],[117,.86],[167,.96],[180,1]];
+const PV_TITLE = [[0,.95,0],[17,.80,.23],[50,.575,.59],[83,.407,.80],[117,.29,.93],[150,.208,1],[183,.123,1],[250,.069,1],[284,.051,1],[350,.023,1],[450,0,1]];
+const PV_SUB = [[0,.97,0],[5,.875,.23],[38,.648,.59],[71,.472,.80],[105,.35,.93],[138,.262,1],[171,.17,1],[238,.105,1],[272,.083,1],[338,.045,1],[438,.012,1],[558,0,1]];
+const pvX = x => `translateX(${x}px)`;
+
+function renderPivotHeads(heads, app, i) {
+  const n = app.pivots.length, order = [...Array(n)].map((_, k) => (i + k) % n);
+  const repeat = (k, cls = '') => `<span class="pv-repeat${cls ? ' ' + cls : ''}" aria-hidden="true">${app.pivots[k].h()}</span>`;
+  const main = order.map(k => `<button class="ph${k === i ? ' on' : ''}" data-i="${k}">${app.pivots[k].h()}</button>`).join('');
+  const prev = n > 1 ? repeat((i + n - 1) % n, 'pv-before') : '';
+  const tail = n > 1 ? `<div class="pv-tail" aria-hidden="true">${order.map(k => repeat(k)).join('')}</div>` : '';
+  heads.classList.toggle('pv-loop', n > 1);
+  heads.innerHTML = `<div class="pv-track">${prev}${main}${tail}</div>`;
+}
+function pivotHeadEnd(track, i, dir) {
+  const target = dir < 0 ? $('.pv-before', track) : $(`.ph[data-i="${i}"]`, track);
+  return target ? track.getBoundingClientRect().left - target.getBoundingClientRect().left : 0;
+}
+function finishPivotMotion(page, motion = page._pivotMotion) {
+  if (motion && page._pivotMotion !== motion) return;
+  if (motion) {
+    page._pivotMotion = null;
+    motion.anims.forEach(a => a.cancel());
+    motion.ghost?.remove();
+    if (motion.recenter && motion.heads.isConnected) renderPivotHeads(motion.heads, motion.app, page._i);
   }
-  heads.innerHTML = [...Array(n)].map((_, k) => (i + k) % n)
-    .map(k => `<button class="ph${k === i ? ' on' : ''}" data-i="${k}">${app.pivots[k].h()}</button>`).join('');
+  $('.pv-stage', page)?.classList.remove('pv-motion');
+  $('.pivot-body', page)?.style.removeProperty('transform');
+  $('.pv-track', page)?.style.removeProperty('transform');
+}
+function runPivotMotion(page, motion) {
+  page._pivotMotion = motion;
+  Promise.allSettled(motion.anims.map(a => a.finished)).then(() => finishPivotMotion(page, motion));
+}
+function pivotLeaveFrames(bx, end, width) {
+  const start = Math.abs(bx), distance = Math.abs(end), edge = Math.max(start, width * .78);
+  // Полностью непрозрачный до края; затухание только у самого выхода из колонки.
+  const phase = (edge - start) / Math.max(1, distance - start);
+  const points = PV_OUT.slice(), next = points.findIndex(p => p[1] > phase);
+  if (next > 0 && points[next - 1][1] < phase) {
+    const [t0,p0] = points[next - 1], [t1,p1] = points[next];
+    points.splice(next, 0, [t0 + (t1 - t0) * (phase - p0) / (p1 - p0), phase]);
+  }
+  return points.map(([t,p]) => {
+    const x = bx + (end - bx) * p;
+    return { offset: t / 180, transform: pvX(x), opacity: Math.min(1, Math.max(0, (distance - Math.abs(x)) / Math.max(1, distance - edge))) };
+  });
+}
+function pivotEnterParts(body) {
+  // Не двигать родителя и его подпись одновременно: иначе смещения складываются.
+  return Array.from(body.children).flatMap(el => {
+    if (el.classList.contains('device-group')) return $$('.device-heading, .device-thumb, .device-name, .device-details', el);
+    if (el.matches('.li,.opt')) {
+      const parts = $$('.app-ico,.li-t,.li-s', el);
+      if (parts.length) return parts;
+    }
+    return [el];
+  });
+}
+function showPivot(i, dir, o = {}) {
+  const page = $('#page'), app = page._app;
+  finishPivotMotion(page);
+  const heads = $('.pivot-heads', page), body = $('.pivot-body', page), stage = $('.pv-stage', page), track = $('.pv-track', heads);
+  if (!dir || REDUCED || !track || !body.firstElementChild) {
+    page._i = i;
+    renderPivotHeads(heads, app, i);
+    body.innerHTML = app.pivots[i].render();
+    if (app.pivots[i].mount) app.pivots[i].mount(body);
+    if (dir) revealAboutBanner(false);
+    return;
+  }
+  const width = body.getBoundingClientRect().width, hx = o.headX || 0, bx = o.bodyX || 0;
+  const end = pivotHeadEnd(track, i, dir), oldTop = body.getBoundingClientRect().top;
+  stage.classList.add('pv-motion');
+  // Сохраняем исходные DOM-элементы, а не копию HTML (в том числе загруженные картинки).
+  const ghost = document.createElement('div'); ghost.className = 'pv-ghost'; ghost.inert = true;
+  ghost.setAttribute('aria-hidden', 'true'); ghost.append(...body.childNodes);
+  page._i = i;
   body.innerHTML = app.pivots[i].render();
   if (app.pivots[i].mount) app.pivots[i].mount(body);
-  if (!dir) return;
-  // На новой вкладке баннер с текстом движется единым блоком, без повторного турникета строк.
-  revealAboutBanner(false);
-  const W = Math.min(innerWidth, $('#shell').getBoundingClientRect().width + 40);
-  const newW = $('.ph', heads).getBoundingClientRect().width + 26;
-  const hx = o.headX || 0, bx = o.bodyX || 0;
-  // заголовки: вперёд — новый был следующим справа; назад — приходит слева
-  heads.animate([{ transform: `translateX(${(dir > 0 ? oldW : -newW) + hx}px)` }, { transform: 'none' }],
-    { duration: dur(480), easing: 'cubic-bezier(.3,.6,.3,1)' });
-  if (ghost) {
-    body.appendChild(ghost);
-    const gx = bx ? bx - dir * 20 : -dir * W * .15;
-    ghost.animate([{ transform: `translateX(${bx}px)`, opacity: 1 }, { transform: `translateX(${gx}px)`, opacity: 0 }],
-      { duration: dur(200), easing: 'cubic-bezier(.3,0,.7,1)', fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
-  }
-  const from = dir * Math.min(W * .8, 620);
-  $$(':scope > :not(.pv-ghost)', body).forEach(el => el.animate(
-    [{ transform: `translateX(${from}px)`, opacity: 0 }, { opacity: 1, offset: .3 }, { transform: 'none', opacity: 1 }],
-    { duration: dur(520), delay: dur(200), easing: 'cubic-bezier(.1,.9,.2,1)', fill: 'backwards' }));
+  revealAboutBanner(false);  // Баннер при перелистывании остаётся единым блоком.
+  const enterParts = pivotEnterParts(body);
+  // Если новая вкладка короче, старый слой всё равно выезжает с прежней высоты в окне.
+  ghost.style.top = `${oldTop - body.getBoundingClientRect().top}px`;
+  body.append(ghost);
+
+  // Смена цвета происходит при отпускании; порядок слов и их позиции не перескакивают.
+  $$('.ph.on,.pv-repeat.on', track).forEach(el => el.classList.remove('on'));
+  $(`.ph[data-i="${i}"]`, track)?.classList.add('on');
+  if (dir < 0) $('.pv-before', track)?.classList.add('on');
+  const headAnim = track.animate(PV_HEAD.map(([t,k]) => ({ offset: t / 440, transform: pvX(end + (hx - end) * k) })),
+    { duration: 440, fill: 'forwards' });
+  // На ПК ограничиваем движение колонкой приложения, а не шириной монитора.
+  const outEnd = -dir * (width + 12);
+  const out = ghost.animate(pivotLeaveFrames(bx, outEnd, width), { duration: innerWidth > 640 ? 210 : 180, fill: 'forwards' });
+  const unit = Math.min(width + (innerWidth <= 640 ? 20 : 0), 775);
+  const ins = enterParts.map(el => {
+    const sub = el.matches('.li-s,.device-details'), points = sub ? PV_SUB : PV_TITLE, duration = points[points.length - 1][0];
+    return el.animate(points.map(([t,x,opacity]) => ({ offset: t / duration, transform: pvX(dir * unit * x), opacity })),
+      { duration, delay: sub ? 62 : 50, fill: 'backwards' });
+  });
+  const motion = { anims: [headAnim, out, ...ins], ghost, heads, app, recenter: true };
+  runPivotMotion(page, motion);
+  headAnim.finished.then(() => {
+    if (page._pivotMotion !== motion) return;
+    renderPivotHeads(heads, app, i); motion.recenter = false;
+  }, () => {});
+  out.finished.then(() => { ghost.remove(); motion.ghost = null; }, () => {});
 }
 $('#page').addEventListener('click', e => {
   const h = e.target.closest('.ph'); if (!h) return;
-  const i = +h.dataset.i; if (i !== $('#page')._i) showPivot(i, 1);
+  const page = $('#page'), i = +h.dataset.i;
+  if (!page._pivotMotion && i !== page._i) showPivot(i, 1);
 });
 
 /* ================= Перетаскивание (мышь и палец) ================= */
@@ -1513,36 +1595,39 @@ function hDrag(start, move, end) {
 // свайп между вкладками pivot: контент едет за курсором
 (() => {
   const page = $('#page');
-  let busy = false;
-  const parts = () => [$('.pivot-body', page), $('.pivot-heads', page)];
   hDrag(
-    e => cur && cur.kind === 'app' && !busy && page._app && page.contains(e.target),
+    e => cur && cur.kind === 'app' && !page.hidden && !page._pivotMotion && page._app === APPS[cur.id] && page.contains(e.target),
     (d, x) => {
-      // содержимое идёт за пальцем всё туже и упирается примерно в половину ширины — дальше не уходит;
-      // заголовки сдвигаются вдвое меньше. Одна вкладка — только слегка пружинит.
-      const L = $('#shell').getBoundingClientRect().width * .5;
-      const ex = page._app.pivots.length < 2 ? x * .25 : L * Math.tanh(x / L);
+      if (!d.body) {
+        d.app = page._app; d.body = $('.pivot-body', page); d.track = $('.pv-track', page); d.stage = $('.pv-stage', page);
+        d.width = d.body.getBoundingClientRect().width; d.n = d.app.pivots.length;
+        d.forward = pivotHeadEnd(d.track, (page._i + 1) % d.n, 1);
+        d.backward = pivotHeadEnd(d.track, (page._i + d.n - 1) % d.n, -1);
+      }
+      if (!d.body.isConnected || page._app !== d.app || page._pivotMotion) return;
+      // Текст почти 1:1 следует за пальцем; заголовки едут с параллаксом,
+      // зависящим от длины следующего или предыдущего слова (как на Lumia).
+      const ex = d.n < 2 ? x * .25 : Math.max(-d.width, Math.min(d.width, x));
       d.raw = x; d.dx = ex;
-      const [b, h] = parts();
-      b.style.transform = `translateX(${ex}px)`;
-      h.style.transform = `translateX(${ex * .5}px)`;
+      if (REDUCED) return;
+      d.hx = d.n < 2 ? ex * .5 : ex < 0 ? d.forward * Math.min(1, -ex / (d.width * 1.08)) : d.backward * Math.min(1, ex / d.width);
+      d.stage.classList.add('pv-motion');
+      d.body.style.transform = pvX(ex);
+      d.track.style.transform = pvX(d.hx);
     },
-    async (d, x, v) => {
-      const n = page._app.pivots.length, W = innerWidth, [b, h] = parts();
-      const dx = d.dx || 0, raw = d.raw || 0;
-      const go = n > 1 && (Math.abs(raw) > W * .18 || (Math.abs(v) > .35 && Math.sign(v) === Math.sign(raw)));
-      busy = true;
-      b.style.transform = h.style.transform = '';
+    (d, x, v) => {
+      if (!d.body?.isConnected || page._app !== d.app || page._pivotMotion || !cur || APPS[cur.id] !== d.app) return;
+      const dx = d.dx || 0, hx = d.hx || 0, raw = d.raw || 0;
+      const go = d.n > 1 && (Math.abs(raw) > Math.min(d.width * .18, 140) || (Math.abs(v) > .35 && Math.sign(v) === Math.sign(raw)));
+      d.body.style.transform = d.track.style.transform = '';
       if (go) {
         const dir = dx < 0 ? 1 : -1;
-        showPivot((page._i + dir + n) % n, dir, { headX: dx * .5, bodyX: dx });
-        await pause(320);
-      } else {
-        const opt = { duration: dur(320), easing: EASE_OUT };
-        h.animate([{ transform: `translateX(${dx * .5}px)` }, { transform: 'none' }], opt);
-        await b.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], opt).finished;
+        showPivot((page._i + dir + d.n) % d.n, dir, { headX: hx, bodyX: dx });
+      } else if (!REDUCED) {
+        const opt = { duration: 230, easing: EASE_OUT };
+        runPivotMotion(page, { anims: [d.track.animate([{ transform: pvX(hx) }, { transform: 'none' }], opt),
+          d.body.animate([{ transform: pvX(dx) }, { transform: 'none' }], opt)] });
       }
-      busy = false;
     });
 })();
 
@@ -1684,7 +1769,7 @@ async function go(v) {
   if (old.kind !== 'app') scrolls[old.kind] = scrollY;
   // вперёд — когда открываем приложение; из приложения в приложение — тоже вперёд
   const fwd = v.kind === 'app' && !isBack;
-  if (old.kind === 'app') abSet(null);
+  if (old.kind === 'app') { finishPivotMotion($('#page')); abSet(null); }
   const outs = await turnstile(items(old), fwd ? 'out-fwd' : 'out-back', fwd ? lastTap : null);
   hideAll(); outs.forEach(a => a.cancel());
   await pause(60);                                   // пауза — до показа, чтобы содержимое не мелькало
