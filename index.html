@@ -1352,19 +1352,16 @@ viewer.addEventListener('click', e => {           // левая треть — �
 })();
 
 /* ================= Страница с pivot ================= */
-// Через 300 мс после общего перехода строки баннера входят лесенкой сверху вниз.
-// Не добавляем .ts тексту: он не должен участвовать в первом турникете.
-function revealAboutBanner() {
+// Сразу после общего перехода строки баннера входят лесенкой сверху вниз.
+// При смене pivot/языка текст уже виден; новый вход в приложение создаёт
+// новый баннер, поэтому анимация снова проигрывается только при открытии.
+function revealAboutBanner(animate = true) {
   const page = $('#page');
   const copy = $('.pivot-body > .about-banner .about-banner-copy', page);
-  if (!copy || copy.dataset.scheduled || page.hidden || !cur || cur.id !== 'about' || page._i !== 0) return;
-  copy.dataset.scheduled = '1';
-  const show = () => {
-    if (!copy.isConnected || page.hidden || !cur || cur.id !== 'about' || page._i !== 0) return;
-    copy.classList.add('revealed');
-    if (!REDUCED) turnstile(Array.from(copy.children), 'about-copy').then(anims => anims.forEach(a => a.cancel()));
-  };
-  if (REDUCED) show(); else setTimeout(show, 300);
+  if (!copy || copy.classList.contains('revealed') || page.hidden || !cur || cur.id !== 'about' || page._i !== 0) return;
+  copy.classList.add('revealed');
+  if (animate && !REDUCED)
+    turnstile(Array.from(copy.children), 'about-copy').then(anims => anims.forEach(a => a.cancel()));
 }
 function buildPage(id, i = 0) {
   const app = APPS[id], page = $('#page');
@@ -1393,6 +1390,8 @@ function showPivot(i, dir, o = {}) {
   body.innerHTML = app.pivots[i].render();
   if (app.pivots[i].mount) app.pivots[i].mount(body);
   if (!dir) return;
+  // На новой вкладке баннер с текстом движется единым блоком, без повторного турникета строк.
+  revealAboutBanner(false);
   const W = Math.min(innerWidth, $('#shell').getBoundingClientRect().width + 40);
   const newW = $('.ph', heads).getBoundingClientRect().width + 26;
   const hx = o.headX || 0, bx = o.bodyX || 0;
@@ -1406,12 +1405,9 @@ function showPivot(i, dir, o = {}) {
       { duration: dur(200), easing: 'cubic-bezier(.3,0,.7,1)', fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
   }
   const from = dir * Math.min(W * .8, 620);
-  const incoming = $$(':scope > :not(.pv-ghost)', body).map(el => el.animate(
+  $$(':scope > :not(.pv-ghost)', body).forEach(el => el.animate(
     [{ transform: `translateX(${from}px)`, opacity: 0 }, { opacity: 1, offset: .3 }, { transform: 'none', opacity: 1 }],
     { duration: dur(520), delay: dur(200), easing: 'cubic-bezier(.1,.9,.2,1)', fill: 'backwards' }));
-  const banner = $('.about-banner', body);
-  if (banner && !banner.closest('.pv-ghost'))
-    Promise.all(incoming.map(a => a.finished)).then(() => { if (banner.isConnected) revealAboutBanner(); }, () => {});
 }
 $('#page').addEventListener('click', e => {
   const h = e.target.closest('.ph'); if (!h) return;
@@ -1829,7 +1825,7 @@ function applyLang() {
   $('.l-hint').textContent = t('lockHint');
   renderTiles();
   renderAppList();
-  if (cur && cur.kind === 'app') { buildPage(cur.id, $('#page')._i); abSet(APPS[cur.id]); if (cur.id === 'about') revealAboutBanner(); }
+  if (cur && cur.kind === 'app') { buildPage(cur.id, $('#page')._i); abSet(APPS[cur.id]); if (cur.id === 'about') revealAboutBanner(false); }
 }
 function setLang(k) { langPref = k; store.set('lang', k); applyLang(); }
 
