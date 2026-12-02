@@ -1641,9 +1641,11 @@ async function go(v) {
   syncSearchPanel();
   scrollTo(0, v.kind === 'app' ? 0 : scrolls[v.kind]);
   if (v.kind === 'app') abSet(APPS[v.id]);
-  const ins = await turnstile(items(v), v.kind === 'start' ? 'tiles' : fwd ? 'in-fwd' : 'in-back');
-  ins.forEach(a => a.cancel());
+  // Запускаем турникет баннера и лесенку его текста в одном кадре.
+  const opening = turnstile(items(v), v.kind === 'start' ? 'tiles' : fwd ? 'in-fwd' : 'in-back');
   if (v.kind === 'app' && v.id === 'about') revealAboutBanner();
+  const ins = await opening;
+  ins.forEach(a => a.cancel());
   flushMsg();
   lastTap = null;
 }
@@ -1832,7 +1834,11 @@ function setLang(k) { langPref = k; store.set('lang', k); applyLang(); }
 /* ================= Экран блокировки ================= */
 const lock = $('#lock');
 lock.style.backgroundImage = `url('img/lock/${WALLPAPERS[Math.random() * WALLPAPERS.length | 0]}')`;
-function intro() { turnstile(items(cur), cur.kind === 'start' ? 'tiles' : 'in-fwd').then(a => { a.forEach(x => x.cancel()); if (cur && cur.id === 'about') revealAboutBanner(); booted = true; flushMsg(); }); }
+function intro() {
+  const opening = turnstile(items(cur), cur.kind === 'start' ? 'tiles' : 'in-fwd');
+  if (cur && cur.id === 'about') revealAboutBanner();
+  opening.then(a => { a.forEach(x => x.cancel()); booted = true; flushMsg(); });
+}
 /* Экран блокировки как в WP 8.1 (замерено покадрово по замедленной съёмке):
    • нажатие — экран чуть подпрыгивает (~4,4 % высоты), падает и ещё раз отскакивает (~1,9 %);
    • тянем вверх — экран идёт за пальцем; отпустили — летит вверх по инерции и замедляется;
