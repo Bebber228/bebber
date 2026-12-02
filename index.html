@@ -1014,8 +1014,8 @@ let APP_LIST = [], appSearch = false, searchY = 0, searchBackPending = false;
 const searchInput = $('#search'), searchToggle = $('#searchToggle'), searchView = $('#apps');
 function filterApps() {
   const q = searchInput.value.trim().toLowerCase();
-  $('#appList .app-row').forEach(r => r.hidden = !!q && !r.dataset.n.includes(q));
-  $('#appList .letter').forEach(l => l.hidden = appSearch);
+  $$('#appList .app-row').forEach(r => r.hidden = !!q && !r.dataset.n.includes(q));
+  $$('#appList .letter').forEach(l => l.hidden = appSearch);
 }
 function setAppSearch(open, { focus = false, instant = false, restoreScroll = true } = {}) {
   if (appSearch === open) return;
@@ -1462,7 +1462,7 @@ const pause = ms => new Promise(r => setTimeout(r, dur(ms)));
 /* ================= Навигация ================= */
 const views = { start: $('#start'), apps: $('#apps'), app: $('#page') };
 const items = v => v.kind === 'start' ? $$('#start .tile, #start .more')
-  : v.kind === 'apps' ? $('#apps .ts').filter(el => appSearch ? el !== searchToggle : el !== searchInput) : $('#page .ts');
+  : v.kind === 'apps' ? $$('#apps .ts').filter(el => appSearch ? el !== searchToggle : el !== searchInput) : $$('#page .ts');
 function parse() {
   const h = location.hash;
   if (h === '#/apps') return { kind: 'apps' };
