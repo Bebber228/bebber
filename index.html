@@ -233,20 +233,26 @@ html.light .lpk{border-color:#000}
   margin:0 0 14px;background:#30251e;color:#fff;overflow:hidden}
 .about-banner picture,.about-banner picture img{position:absolute;inset:0;width:100%;height:100%;display:block}
 .about-banner picture img{object-fit:cover}
-.about-banner-copy{position:relative;z-index:1;margin-left:4.8%;width:61%;font-weight:300;line-height:1.16;
-  color:#fff;text-shadow:0 1px 5px #0008;opacity:0}
+.about-banner-copy{position:relative;z-index:1;margin-left:4.8%;width:61%;font-weight:300;
+  line-height:1.18;text-align:left;color:#fff;text-shadow:0 1px 5px #0008;opacity:0}
 .about-banner-copy.revealed{opacity:1}
-.about-banner-hi{font-size:clamp(13px,1.65vw,19px);margin-bottom:3px}
-.about-banner-name{font-size:clamp(35px,5.2vw,62px);line-height:1.04;letter-spacing:-.7px}
-.about-banner-age{font-size:clamp(17px,2.1vw,25px);margin-top:3px}
-.about-banner-role{font-size:clamp(12px,1.3vw,16px);font-weight:600;margin-top:3px}
+/* Все строки на одной оси; интервалы и кегли пропорциональны ширине баннера,
+   а не ширине окна (на ПК колонка ограничена --w). */
+.about-banner-copy>div{display:block;margin:0;padding:0}
+.about-banner-copy>.about-banner-hi{font-size:clamp(12px,calc(var(--w) * .0183),19px);
+  margin-bottom:clamp(4px,calc(var(--w) * .0077),8px)}
+.about-banner-copy>.about-banner-name{font-size:clamp(30px,calc(var(--w) * .0596),62px);
+  line-height:1.10;letter-spacing:0;margin-bottom:clamp(4px,calc(var(--w) * .00865),9px)}
+.about-banner-copy>.about-banner-age{font-size:clamp(15px,calc(var(--w) * .024),25px);
+  margin-bottom:clamp(2px,calc(var(--w) * .00385),4px)}
+.about-banner-copy>.about-banner-role{font-size:clamp(11px,calc(var(--w) * .0154),16px);font-weight:600}
 @media (max-width:640px){
   .about-banner{aspect-ratio:1610/742}
-  .about-banner-copy{width:63%;margin-left:4.8%}
-  .about-banner-hi{font-size:clamp(11px,3.6vw,19px)}
-  .about-banner-name{font-size:clamp(27px,8.4vw,48px)}
-  .about-banner-age{font-size:clamp(12px,4vw,22px)}
-  .about-banner-role{font-size:clamp(10px,3vw,16px)}
+  .about-banner-copy{width:63%}
+  .about-banner-copy>.about-banner-hi{font-size:clamp(11px,3.6vw,19px);margin-bottom:clamp(3px,1.1vw,7px)}
+  .about-banner-copy>.about-banner-name{font-size:clamp(27px,8.4vw,48px);margin-bottom:clamp(4px,1.25vw,8px)}
+  .about-banner-copy>.about-banner-age{font-size:clamp(12px,4vw,22px);margin-bottom:clamp(2px,.6vw,4px)}
+  .about-banner-copy>.about-banner-role{font-size:clamp(10px,3vw,16px)}
 }
 @media (prefers-reduced-motion:reduce){.about-banner-copy{opacity:1}}
 .credits{margin-top:44px;max-width:560px}
@@ -1346,7 +1352,7 @@ viewer.addEventListener('click', e => {           // левая треть — �
 })();
 
 /* ================= Страница с pivot ================= */
-// Текст баннера появляется только после общего перехода и паузы в одну секунду.
+// Через 300 мс после общего перехода строки баннера входят лесенкой сверху вниз.
 // Не добавляем .ts тексту: он не должен участвовать в первом турникете.
 function revealAboutBanner() {
   const page = $('#page');
@@ -1356,9 +1362,9 @@ function revealAboutBanner() {
   const show = () => {
     if (!copy.isConnected || page.hidden || !cur || cur.id !== 'about' || page._i !== 0) return;
     copy.classList.add('revealed');
-    if (!REDUCED) turnstile([copy], 'in-fwd').then(anims => anims.forEach(a => a.cancel()));
+    if (!REDUCED) turnstile(Array.from(copy.children), 'about-copy').then(anims => anims.forEach(a => a.cancel()));
   };
-  if (REDUCED) show(); else setTimeout(show, 1000);
+  if (REDUCED) show(); else setTimeout(show, 300);
 }
 function buildPage(id, i = 0) {
   const app = APPS[id], page = $('#page');
@@ -1526,6 +1532,7 @@ document.addEventListener('pointerleave', release);
 const TURN = {
   'out-fwd':  { up: true,  step: 33, dur: 150, to: -32, ease: 'cubic-bezier(.45,0,1,1)', extra: 70, swing: true },
   'in-fwd':   { up: false, step: 30, dur: 170, from: 45, to: 0,   ease: 'cubic-bezier(0,0,.2,1)' },
+  'about-copy': { up: false, step: 60, dur: 170, from: 45, to: 0, ease: 'cubic-bezier(0,0,.2,1)' },
   'out-back': { up: false, step: 30, dur: 130, from: 0,  to: 50,  cut: .7, ease: 'cubic-bezier(.5,0,1,1)' },
   'in-back':  { up: true,  step: 30, dur: 260, from: -28, to: 0, ease: 'cubic-bezier(0,0,.2,1)' },   // тот же поворот, но с полпути и с проявлением
   // рабочий стол появляется: плитки (по диагонали от нижнего правого угла) разворачиваются из глубины —
