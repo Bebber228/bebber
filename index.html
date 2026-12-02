@@ -1108,7 +1108,7 @@ if (!navigator.getBattery) noBattery();
 else {
   navigator.getBattery().then(b => {
     /* Иконка из img/battery: 23 уровня заряда (normal/1…23). На зарядке сменяется
-       картинкой с вилкой (charging/1…23) и обратно (каждые 1,7 с). Без зарядки и меньше 20 % — неподвижная иконка safe.
+       картинкой с вилкой (charging/1…23) и обратно (каждые 1,7 с). Без зарядки и 20 % или меньше — неподвижная иконка safe.
        Подключили зарядку — звук sounds/charging.mp3. */
     const wrap = $('#batWrap'), img = $('.bat');
     let blink = 0, plug = false;
@@ -1117,7 +1117,7 @@ else {
       const pct = Math.round(b.level * 100), n = Math.min(23, Math.max(1, Math.ceil(pct * 23 / 100)));
       $('#batPct').textContent = pct + '%';
       clearInterval(blink); blink = 0;
-      if (!b.charging) img.src = pct < 20 ? 'img/battery/safe.png' : src('normal', n);
+      if (!b.charging) img.src = pct <= 20 ? 'img/battery/safe.png' : src('normal', n);
       else {                                   // на зарядке мигает всегда, даже при малом заряде
         [src('charging', n), src('normal', n)].forEach(u => { new Image().src = u; });   // заранее, без мигания пустотой
         plug = true; img.src = src('charging', n);
